@@ -21,11 +21,11 @@ These disappear by themselves when we move to a version that has them. Do not ca
 
 | Change | Why the lobbies need it | Original | In Pumpkin since | State |
 |---|---|---|---|---|
-| Advancements can be turned off | None in the lobbies | `e90a6e48` (#4410) | after 0.2.2 | not compiled yet |
-| Plugin sounds play the right sound | Menu sounds | `6cabc018` (#4160) | after 0.2.2 | not compiled yet |
-| No kick for a second teleport | `/spawn`, falling into the void | `2e5b41fc` (#3466) | after 0.2.2 | not compiled yet |
-| Coloured item descriptions are kept | Hotbar items | `2705f7e9` (#4688) | after 0.2.2 | not compiled yet |
-| Coloured item names are kept | Hotbar items | `968a7f6b` (#4687) | after 0.2.2 | not compiled yet |
+| Advancements can be turned off | None in the lobbies | `e90a6e48` (#4410) | after 0.2.2 | tested |
+| Plugin sounds play the right sound | Menu sounds | `6cabc018` (#4160) | after 0.2.2 | tested |
+| No kick for a second teleport | `/spawn`, falling into the void | `2e5b41fc` (#3466) | after 0.2.2 | tested |
+| Coloured item descriptions are kept | Hotbar items | `2705f7e9` (#4688) | after 0.2.2 | tested |
+| Coloured item names are kept | Hotbar items | `968a7f6b` (#4687) | after 0.2.2 | tested |
 
 ## Changes not in Pumpkin yet
 
@@ -33,15 +33,12 @@ These disappear by themselves when we move to a version that has them. Do not ca
 
 | Change | Why the lobbies need it | Where it comes from | State |
 |---|---|---|---|
-| `hide_player` and `show_player` really hide and show players | Player visibility item | Open pull request #4731 by Wiktor Józwiak (`fb846bd0`, `48542146`). Left out: an unrelated transfer test that came along when resolving the conflict. The second commit was adapted by hand to our older tracker | not compiled yet |
-
-## Still to do
-
-| Change | Why the lobbies need it | Plan |
-|---|---|---|
-| Pictures for maps in item frames | Banners; the proxy draws them now | Adapt `b743a420` (#5089), which does not apply as it is. Check that changing pictures reach every player |
-| Closing a menu from a plugin | Lobby menu | Newer Pumpkin has `close-inventory` in its plugin API. `Player::close_handled_screen` already exists here |
-| Held item of players shown again | Player visibility item | Should work through `add_pairing` once hiding works. Check it |
+| `hide_player` and `show_player` really hide and show players | Player visibility item | Open pull request #4731 by Wiktor Józwiak (`fb846bd0`, `48542146`). Left out: an unrelated transfer test that came along when resolving the conflict. The second commit was adapted by hand to our older tracker | tested |
+| `[screens]` in `pumpkin.toml`: banners made of pictures that only exist on the players' screens | Banners | Ours: `pumpkin-config/src/screens.rs`, `pumpkin-core/src/server/screens.rs`, and three lines in `server/mod.rs`. Replaces what our proxy did. Pumpkin's own fix for maps in item frames (`b743a420`, #5089) is not needed with it | tested |
+| `Player::set_hides_players`, and `set-hides-players` for plugins: hides everyone, also who joins later | Player visibility item | Ours, on top of #4731: `entity/player.rs`, `v0.1/player.wit`, `pumpkin-wasm-host-v0_1/src/player.rs` | tested |
+| `close-inventory` for plugins using the 0.1 interface | Lobby menu | Ours; copies the function of that name in the 0.2 interface: `v0.1/player.wit`, `bindings.rs` and `player.rs` in `pumpkin-wasm-host-v0_1` | tested |
+| Joining: the tab list goes out right after login, and only after the teleport do the newcomer and the others see each other, through the entity tracker | Without it, a player who hides the others still sees everyone who joins later, and players who join at the same moment can miss each other | Ours, in the order of Pumpkin 0.3: `world/mod.rs` (`add_player` and the two spawn functions). **Drop it** when moving to 0.3 or newer | tested |
+| The item in a player's hand is sent when they come into view | Without it, players shown again have empty hands | Ours: `add_pairing` in `world/entity_tracker.rs`. Pumpkin's newest code (December 2026) seems to need it too, so it is a candidate for a pull request | tested |
 
 ## Moving to a new Pumpkin version
 
