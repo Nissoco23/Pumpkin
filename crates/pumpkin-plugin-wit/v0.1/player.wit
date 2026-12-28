@@ -1201,6 +1201,9 @@ interface player {
         hide-player: func(other: player);
         /// Shows a previously hidden player to this player.
         show-player: func(other: player);
+        /// Hides every other player from this player, including those who join later,
+        /// or shows them again.
+        set-hides-players: func(hide: bool);
         /// Checks if this player can see another specified player.
         can-see: func(other: player) -> bool;
         /// Checks if this player can see another specified player.

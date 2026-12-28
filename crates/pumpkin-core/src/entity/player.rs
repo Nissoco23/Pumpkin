@@ -720,6 +720,8 @@ pub struct Player {
     pub compass_target: AtomicCell<Option<pumpkin_util::math::position::BlockPos>>,
     pub respawn_location: AtomicCell<Option<pumpkin_util::math::position::BlockPos>>,
     pub hidden_players: Mutex<std::collections::HashSet<uuid::Uuid>>,
+    /// Whether every other player is hidden, including those who join later.
+    pub hides_players: AtomicBool,
     pub advancements: Arc<Mutex<PlayerAdvancement>>,
     pub enchantment_seed: AtomicI32,
     /// Ticks spent gliding, vanilla `fallFlyTicks`
@@ -1063,6 +1065,7 @@ impl Player {
             compass_target: AtomicCell::new(None),
             respawn_location: AtomicCell::new(None),
             hidden_players: Mutex::new(std::collections::HashSet::new()),
+            hides_players: AtomicBool::new(false),
             fishing_bobber: AtomicI32::new(-1),
             bedrock_skin: ArcSwap::new(Arc::new(bedrock_skin)),
             seen_credits: AtomicBool::new(false),
@@ -4421,12 +4424,30 @@ impl Player {
         }
     }
 
+    /// Hides every other player from this client, or shows them again. Unlike
+    /// [`Self::hide_player`], this also covers players who join later.
+    pub fn set_hides_players(self: &Arc<Self>, hide: bool) {
+        if self.hides_players.swap(hide, Ordering::AcqRel) == hide {
+            return;
+        }
+        let world = self.world();
+        for other in world.players.load().iter() {
+            if let Some(tracked) = world
+                .entity_tracker
+                .get_tracked_entity(other.get_entity().entity_id)
+            {
+                tracked.update_player(self, &world);
+            }
+        }
+    }
+
     pub fn can_see(&self, other_id: &uuid::Uuid) -> bool {
-        !self
-            .hidden_players
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-            .contains(other_id)
+        !self.hides_players.load(Ordering::Acquire)
+            && !self
+                .hidden_players
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .contains(other_id)
     }
 
     pub fn can_see_player(&self, other_id: &uuid::Uuid) -> bool {
@@ -9216,6 +9237,7 @@ mod tests {
                 ClientPlatform, GameProfile, PacketRateLimiter, PlayerConfig,
                 java::{JavaClient, pending::PendingConnection},
             },
+            server::Server,
         };
         use arc_swap::ArcSwap;
         use pumpkin_config::{AdvancedConfiguration, BasicConfiguration, TelemetryConfig};
@@ -9226,7 +9248,7 @@ mod tests {
             packet::MultiVersionJavaPacket, ser::NetworkReadExt,
         };
         use pumpkin_util::GameMode;
-        use std::time::Duration;
+        use std::{sync::Arc, time::Duration};
 
         let directory = tempfile::tempdir()?;
         let basic = BasicConfiguration {

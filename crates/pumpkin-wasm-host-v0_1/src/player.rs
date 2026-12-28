@@ -2110,6 +2110,11 @@ impl pumpkin::plugin::player::HostPlayer for PluginHostState {
         }))
     }
 
+    fn set_hides_players(&mut self, player: Resource<Player>, hide: bool) -> wasmtime::Result<()> {
+        self.get(&player)?.set_hides_players(hide);
+        Ok(())
+    }
+
     fn hide_player(
         &mut self,
         player: Resource<Player>,
