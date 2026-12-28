@@ -62,6 +62,8 @@ pub mod op;
 mod advancement;
 mod player_data;
 mod pvp;
+/// Pictures made of maps that only exist on the clients.
+pub mod screens;
 mod server_links;
 /// Whitelist configuration options.
 pub mod whitelist;
@@ -181,6 +183,8 @@ pub struct AdvancedConfiguration {
     pub advancement: AdvancementConfig,
     /// Update checker configuration.
     pub update_checker: UpdateCheckerConfig,
+    /// Pictures made of maps that only exist on the clients.
+    pub screens: screens::ScreensConfig,
 }
 
 /// Basic configuration for core server settings.

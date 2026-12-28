@@ -59,6 +59,7 @@ pub mod enchantment;
 mod key_store;
 pub mod recipe;
 pub mod scheduler;
+pub mod screens;
 pub mod seasonal_events;
 pub mod server_test_manager;
 pub mod tick_rate_manager;
@@ -116,6 +117,8 @@ pub struct Server {
     pub bossbars: std::sync::Mutex<CustomBossbars>,
     /// Manages all maps on the server
     pub map_manager: MapManager,
+    /// Pictures made of maps that only exist on the clients
+    pub screens: screens::Screens,
     /// The default gamemode when a player joins the server (reset every restart)
     pub defaultgamemode: std::sync::Mutex<DefaultGamemode>,
     /// Manages player data storage
@@ -332,6 +335,7 @@ impl Server {
             branding: CachedBranding::new(),
             bossbars: std::sync::Mutex::new(CustomBossbars::new()),
             map_manager: MapManager::new(),
+            screens: screens::Screens::default(),
             defaultgamemode,
             player_data_storage,
             command_storage: std::sync::Mutex::new(std::collections::HashMap::new()),
@@ -1288,6 +1292,7 @@ impl Server {
         worlds.par_iter().for_each(|world| {
             world.tick(self);
         });
+        self.screens.tick(self);
 
         // Global tasks
         self.player_data_storage.tick(self);
