@@ -7,6 +7,7 @@ use std::sync::{Arc, RwLock};
 use bytes::BufMut;
 use crossbeam::atomic::AtomicCell;
 use dashmap::DashMap;
+use pumpkin_data::data_component_impl::EquipmentSlot;
 use pumpkin_data::entity::EntityType;
 use pumpkin_data::packet::CURRENT_MC_VERSION;
 use pumpkin_protocol::bedrock::client::CSetActorMotion;
@@ -694,6 +695,13 @@ impl TrackedEntity {
                         equipment_list.push((slot.discriminant(), item_stack.clone()));
                     }
                 }
+                // Players hold a slot of their inventory, which is not part of the equipment.
+                if let Some(target_player) = self.entity.get_player() {
+                    let held_item = target_player.inventory().held_item();
+                    if !held_item.is_empty() {
+                        equipment_list.push((EquipmentSlot::MAIN_HAND.discriminant(), held_item));
+                    }
+                }
                 if !equipment_list.is_empty() {
                     match player.client.as_ref() {
                         ClientPlatform::Java(client) => {
@@ -709,7 +717,6 @@ impl TrackedEntity {
                             }
                         }
                         ClientPlatform::Bedrock(client) => {
-                            use pumpkin_data::data_component_impl::EquipmentSlot;
                             use pumpkin_protocol::bedrock::{
                                 client::{
                                     mob_armor_equipment::CMobArmorEquipment,
