@@ -641,6 +641,10 @@ impl<S: CommandSource> CommandDispatcher<S> {
         let mut suggestions = Vec::with_capacity(children.len());
 
         for child in children {
+            // Do not give away what the source cannot use.
+            if !self.tree.can_use(child, &context.source) {
+                continue;
+            }
             let builder = SuggestionsBuilder::new(truncated_input, start);
 
             match self.tree.classify_id(child) {
