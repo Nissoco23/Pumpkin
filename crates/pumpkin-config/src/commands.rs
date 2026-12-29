@@ -21,6 +21,10 @@ pub struct CommandsConfig {
     pub broadcast_console_to_ops: bool,
     /// The `op` permission level of everyone that is not in the `ops` file.
     pub default_op_level: PermissionLvl,
+    /// Whether players without a permission level can only use the commands they were
+    /// given permission for, one by one. Commands that everyone can use by default, such as
+    /// `/help` and `/list`, then do not exist for them, and neither do those of plugins.
+    pub only_granted: bool,
     /// Per-command settings, so you can turn individual commands off or change
     /// who is allowed to use them.
     ///
@@ -51,6 +55,7 @@ impl Default for CommandsConfig {
             use_tty: true,
             broadcast_console_to_ops: true,
             default_op_level: PermissionLvl::Zero,
+            only_granted: false,
             overrides: HashMap::new(),
         }
     }

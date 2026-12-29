@@ -227,6 +227,8 @@ pub struct PermissionManager {
     pub registry: PermissionRegistry,
     /// Player permission attachments keyed by player UUID.
     pub attachments: DashMap<uuid::Uuid, DashMap<String, bool>>,
+    /// Whether players at level zero only have what they were explicitly given.
+    pub only_granted: bool,
 }
 
 impl PermissionManager {
@@ -236,6 +238,7 @@ impl PermissionManager {
         Self {
             registry: PermissionRegistry::new(),
             attachments: DashMap::new(),
+            only_granted: false,
         }
     }
 
@@ -245,6 +248,7 @@ impl PermissionManager {
         Self {
             registry,
             attachments: DashMap::new(),
+            only_granted: false,
         }
     }
 
@@ -381,6 +385,10 @@ impl PermissionManager {
             }
         }
 
+        if self.only_granted && player_op_level == PermissionLvl::Zero {
+            return false;
+        }
+
         // Fall back to the default permission value
         self.registry
             .get_permission(permission_node)
@@ -450,5 +458,26 @@ impl<'de> Deserialize<'de> for PermissionLvl {
                 "Invalid value for OpLevel: {value}"
             ))),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_granted_ignores_defaults_for_players_without_a_level() {
+        let (player, node) = (uuid::Uuid::from_u128(1), "minecraft:command.help");
+        let mut manager = PermissionManager::new();
+        manager.register_permission_or_panic(Permission::new(node, "", PermissionDefault::Allow));
+        assert!(manager.has_permission(&player, node, PermissionLvl::Zero));
+
+        manager.only_granted = true;
+        assert!(!manager.has_permission(&player, node, PermissionLvl::Zero));
+        assert!(manager.has_permission(&player, node, PermissionLvl::Four));
+        manager.set_permission(player, node, true);
+        assert!(manager.has_permission(&player, node, PermissionLvl::Zero));
+        manager.set_permission(player, node, false);
+        assert!(!manager.has_permission(&player, node, PermissionLvl::Four));
     }
 }

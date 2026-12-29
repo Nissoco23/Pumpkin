@@ -181,7 +181,10 @@ impl Server {
         vanilla_data: VanillaData,
         plugin_loaders: Vec<Arc<dyn PluginLoader>>,
     ) -> Result<Arc<Self>, WorldInfoError> {
-        let permission_manager = Arc::new(PermissionManager::new());
+        let permission_manager = Arc::new(PermissionManager {
+            only_granted: advanced_config.commands.only_granted,
+            ..PermissionManager::new()
+        });
         // First register the default commands. After that, plugins can put in their own.
         let command_dispatcher = ArcSwap::from_pointee(default_dispatcher(
             &permission_manager,
