@@ -5,6 +5,7 @@ use pumpkin_protocol::{
         ArgumentType, CCommands, ProtoNode, ProtoNodeType, StringProtoArgBehavior,
     },
 };
+use rustc_hash::FxHashMap;
 use std::sync::Arc;
 
 use crate::command::node::{
@@ -25,52 +26,59 @@ pub fn send_c_commands_packet(
     server: &Arc<Server>,
     dispatcher: &CommandDispatcher,
 ) {
-    let mut proto_nodes: Vec<ProtoNode> = Vec::with_capacity(dispatcher.tree.len());
     let source = &super::CommandSender::Player(player.clone()).into_source(server);
-    for node in &dispatcher.tree {
-        let children: Box<[VarInt]> = match node {
-            AttachedNode::Root(_) => {
-                // Drop disabled commands from the root's child list so they
-                // disappear from the client's command graph (and tab-completion)
-                // entirely.
-                node.children_ref()
-                    .values()
-                    .copied()
-                    .filter(|id| {
-                        let (disabled, requirement, name) = match &dispatcher.tree[*id] {
-                            AttachedNode::Literal(child) => (
-                                dispatcher.is_disabled(&child.meta.literal_lowercase),
-                                child.owned.requirements.evaluate(source),
-                                child.meta.literal.as_ref(),
-                            ),
-                            AttachedNode::Command(child) => (
-                                dispatcher.is_disabled(&child.meta.literal_lowercase),
-                                child.owned.requirements.evaluate(source),
-                                child.meta.literal.as_ref(),
-                            ),
-                            _ => (false, true, ""),
-                        };
-                        !disabled
-                            && requirement
-                            && (!name.starts_with("//")
-                                || dispatcher.tree.get(&name[1..]).is_none())
-                    })
-                    .map(|id| VarInt((id.0.get() - 1) as i32))
-                    .collect()
-            }
-            _ => node
-                .children_ref()
-                .values()
-                .copied()
-                .map(|id| VarInt((id.0.get() - 1) as i32))
-                .collect(),
-        };
 
-        let redirect_target = node
-            .redirect()
+    // Only what the player can use is sent. The names of all other commands would otherwise
+    // still be in the packet, for anyone who looks inside it.
+    let usable = |parent: &AttachedNode| -> Vec<NodeId> {
+        let children = parent.children_ref().values().copied();
+        let children = children.filter(|id| dispatcher.tree.can_use(*id, source));
+        if !matches!(parent, AttachedNode::Root(_)) {
+            return children.collect();
+        }
+        children
+            .filter(|id| {
+                let (disabled, name) = match &dispatcher.tree[*id] {
+                    AttachedNode::Literal(child) => (
+                        dispatcher.is_disabled(&child.meta.literal_lowercase),
+                        child.meta.literal.as_ref(),
+                    ),
+                    AttachedNode::Command(child) => (
+                        dispatcher.is_disabled(&child.meta.literal_lowercase),
+                        child.meta.literal.as_ref(),
+                    ),
+                    _ => (false, ""),
+                };
+                !disabled
+                    && (!name.starts_with("//") || dispatcher.tree.get(&name[1..]).is_none())
+            })
+            .collect()
+    };
+    let redirect_of = |node: &AttachedNode| {
+        node.redirect()
             .and_then(|redirection| dispatcher.tree.resolve(redirection))
-            .map(|id| (id.0.get() - 1) as i32);
+    };
 
+    let mut sent = vec![ROOT_NODE_ID];
+    let mut indices = FxHashMap::from_iter([(ROOT_NODE_ID, 0)]);
+    let mut children_of = Vec::new();
+    while let Some(id) = sent.get(children_of.len()).copied() {
+        let node = &dispatcher.tree[id];
+        let children = usable(node);
+        for next in children.iter().copied().chain(redirect_of(node)) {
+            indices.entry(next).or_insert_with(|| {
+                sent.push(next);
+                sent.len() as i32 - 1
+            });
+        }
+        children_of.push(children);
+    }
+
+    let mut proto_nodes: Vec<ProtoNode> = Vec::with_capacity(sent.len());
+    for (id, children) in sent.iter().zip(children_of) {
+        let node = &dispatcher.tree[*id];
+        let children: Box<[VarInt]> = children.iter().map(|id| VarInt(indices[id])).collect();
+        let redirect_target = redirect_of(node).map(|id| indices[&id]);
         let satisfies_requirements = node.requirements().evaluate(source);
 
         match node {
@@ -141,8 +149,7 @@ pub fn send_c_commands_packet(
         }
     }
 
-    let root_node_index = ROOT_NODE_ID.0.get() - 1;
-    let packet = CCommands::new(proto_nodes.into(), VarInt(root_node_index as i32));
+    let packet = CCommands::new(proto_nodes.into(), VarInt(0));
     player.try_send_client_packet(&packet);
 }
 
