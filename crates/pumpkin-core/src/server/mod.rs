@@ -269,6 +269,7 @@ impl Server {
         ));
         let white_list = AtomicBool::new(basic_config.white_list);
 
+        let branding = CachedBranding::new(&basic_config.brand);
         let tick_rate_manager = Arc::new(ServerTickRateManager::new(basic_config.tps));
 
         let dimensions = {
@@ -335,7 +336,7 @@ impl Server {
             key_store: OnceCell::new(),
             bedrock_oidc_keys: Arc::new(OnceCell::new()),
             listing,
-            branding: CachedBranding::new(),
+            branding,
             bossbars: std::sync::Mutex::new(CustomBossbars::new()),
             map_manager: MapManager::new(),
             screens: screens::Screens::default(),

@@ -232,6 +232,8 @@ pub struct BasicConfiguration {
     /// Players without operator privileges cannot break or place blocks within this radius.
     /// Set to 0 to disable spawn protection.
     pub spawn_protection: u32,
+    /// The name of the server software that players see on the F3 screen.
+    pub brand: String,
 }
 
 impl Default for BasicConfiguration {
@@ -255,6 +257,7 @@ impl Default for BasicConfiguration {
             enforce_whitelist: false,
             accepts_transfers: true,
             spawn_protection: 16,
+            brand: "Pumpkin".to_string(),
         }
     }
 }

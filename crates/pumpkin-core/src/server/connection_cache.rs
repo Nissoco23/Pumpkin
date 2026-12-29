@@ -6,6 +6,7 @@ use pumpkin_data::packet::{CURRENT_MC_VERSION, LOWEST_SUPPORTED_MC_VERSION};
 use pumpkin_protocol::{
     Players, Sample, StatusResponse, Version,
     java::client::{config::CPluginMessage, status::CStatusResponse},
+    ser::NetworkWriteExt,
 };
 use pumpkin_util::text::TextComponent;
 use std::{fs, path::Path};
@@ -42,41 +43,24 @@ pub struct CachedStatus {
 
 pub struct CachedBranding {
     /// Cached server brand buffer so we don't have to rebuild them every time a player joins
-    cached_server_brand: &'static [u8],
-}
-
-impl Default for CachedBranding {
-    fn default() -> Self {
-        Self::new()
-    }
+    cached_server_brand: Box<[u8]>,
 }
 
 impl CachedBranding {
-    const BRAND: &'static str = "Pumpkin";
-    const BRAND_BYTES: &'static [u8] = &{
-        let brand = Self::BRAND.as_bytes();
-        let len = brand.len();
-        assert!(len < 128, "Brand length must fit in 1-byte VarInt");
-        let mut bytes = [0u8; 1 + Self::BRAND.len()];
-        bytes[0] = len as u8;
-        let mut i = 0;
-        while i < len {
-            bytes[i + 1] = brand[i];
-            i += 1;
-        }
-        bytes
-    };
-
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new(brand: &str) -> Self {
+        let mut bytes = Vec::new();
+        bytes
+            .write_string(brand)
+            .expect("writing to memory cannot fail");
         Self {
-            cached_server_brand: Self::BRAND_BYTES,
+            cached_server_brand: bytes.into(),
         }
     }
 
     #[must_use]
     pub const fn get_branding(&self) -> CPluginMessage<'_> {
-        CPluginMessage::new("minecraft:brand", self.cached_server_brand)
+        CPluginMessage::new("minecraft:brand", &self.cached_server_brand)
     }
 }
 
