@@ -11,7 +11,30 @@ impl JavaClient {
         let player_entity = &player.get_entity();
         let world = player_entity.world.load_full();
 
+        let player_target = world.get_player_by_id(entity_id.0);
+        let target: Option<Arc<dyn EntityBase>> = player_target
+            .as_ref()
+            .map(|p| Arc::clone(p) as Arc<dyn EntityBase>)
+            .or_else(|| world.get_entity_by_id(entity_id.0));
         let config = &server.advanced_config.pvp;
+        let Some(target) = target else {
+            // As in `handle_interact`, which got the attacks of older versions.
+            send_cancellable_blocking! {{
+                server;
+                PlayerInteractUnknownEntityEvent::new(player, entity_id.0, ActionType::Attack);
+
+                'after: {
+                    if config.enabled {
+                        self.try_kick(&TextComponent::translate_cross(
+                            translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED,
+                            translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED,
+                            [],
+                        ));
+                    }
+                }
+            }}
+            return;
+        };
         if !config.enabled {
             return;
         }
@@ -25,19 +48,6 @@ impl JavaClient {
             return;
         }
 
-        let player_target = world.get_player_by_id(entity_id.0);
-        let target: Option<Arc<dyn EntityBase>> = player_target
-            .as_ref()
-            .map(|p| Arc::clone(p) as Arc<dyn EntityBase>)
-            .or_else(|| world.get_entity_by_id(entity_id.0));
-        let Some(target) = target else {
-            self.try_kick(&TextComponent::translate_cross(
-                translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED,
-                translation::java::MULTIPLAYER_DISCONNECT_INVALID_ENTITY_ATTACKED,
-                [],
-            ));
-            return;
-        };
         if !player.can_interact_with_entity(target.as_ref(), 1.0) {
             return;
         }
