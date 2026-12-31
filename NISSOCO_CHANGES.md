@@ -45,6 +45,7 @@ These disappear by themselves when we move to a version that has them. Do not ca
 | `brand` in `pumpkin.toml`: the name of the software on the F3 screen | It says "Rust" | Ours: `pumpkin-config/src/lib.rs`, `server/connection_cache.rs`, `server/mod.rs`. The default is still "Pumpkin" | tested |
 | Hitting an entity that the server does not know fires `PlayerInteractUnknownEntityEvent`, also for 26.1 and newer, and with PvP off | NPCs that only exist on the players' screens can be left-clicked | Ours: `net/java/play/attack.rs`. Newer games send hits as a packet of their own, which missed the event, so it is a candidate for a pull request | tested |
 | Plugins can suggest words for a command without crashing the server | `/friend` suggests names. Without it, the first player to press Tab there takes the whole lobby down | Two lines in each `commands/executor.rs` of `pumpkin-wasm-host-v0_1` and `-v0_2`, as in Pumpkin's newest code (December 2026): these run on a thread without a Tokio runtime. **Drop it** when moving to a version that has it | tested |
+| Plugins can hide an item's tooltip, or parts of it, with the `TooltipDisplay` component | Pointing at the glass panes of the game menu shows nothing | The `TooltipDisplay` part of `fd3bb125` in Pumpkin's own newer code; the rest of that commit is far too large to take: `basic.rs` in `pumpkin-data`, `codec/data_component.rs` in `pumpkin-protocol`, and the default in `item.rs` of `pumpkin-codegen` and `pumpkin-data`. **Drop it** when moving to 0.3 or newer | tested |
 
 ## Moving to a new Pumpkin version
 

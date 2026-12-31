@@ -376,13 +376,60 @@ impl DataComponentImpl for CustomModelDataImpl {
 }
 
 #[derive(Clone, Debug, Hash, PartialEq, Eq)]
-pub struct TooltipDisplayImpl;
+pub struct TooltipDisplayImpl {
+    pub hide_tooltip: bool,
+    pub hidden_components: Cow<'static, [crate::data_component::DataComponent]>,
+}
+impl Default for TooltipDisplayImpl {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
 impl TooltipDisplayImpl {
-    pub const fn read_data(_data: &NbtTag) -> Option<Self> {
-        Some(Self)
+    pub const DEFAULT: Self = Self {
+        hide_tooltip: false,
+        hidden_components: Cow::Borrowed(&[]),
+    };
+
+    pub fn read_data(data: &NbtTag) -> Option<Self> {
+        let Some(compound) = data.extract_compound() else {
+            return Some(Self::DEFAULT);
+        };
+        let hide_tooltip = compound.get_bool("hide_tooltip").unwrap_or(false);
+        let hidden_components = compound
+            .get_list("hidden_components")
+            .map(|list| {
+                list.iter()
+                    .filter_map(|t| {
+                        t.extract_string()
+                            .and_then(crate::data_component::DataComponent::try_from_name)
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .map_or(Cow::Borrowed(&[][..]), Cow::Owned);
+        Some(Self {
+            hide_tooltip,
+            hidden_components,
+        })
     }
 }
 impl DataComponentImpl for TooltipDisplayImpl {
+    fn write_data(&self) -> NbtTag {
+        let mut compound = NbtCompound::new();
+        if self.hide_tooltip {
+            compound.put_bool("hide_tooltip", true);
+        }
+        if !self.hidden_components.is_empty() {
+            compound.put_list(
+                "hidden_components",
+                self.hidden_components
+                    .iter()
+                    .map(|c| NbtTag::String(c.to_name().into()))
+                    .collect(),
+            );
+        }
+        NbtTag::Compound(compound)
+    }
     default_impl!(TooltipDisplay);
 }
 
